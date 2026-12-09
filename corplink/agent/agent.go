@@ -1003,9 +1003,8 @@ func (a *Agent) PollLatency(ctx context.Context, interval time.Duration) {
 }
 
 // PingAll 用官方客户端的测速接口（GET https://{ip}:{api_port}/vpn/ping）
-// 并发测所有普通节点，返回节点名到往返耗时的映射，失败为 -1。
-// 专属节点不参与批量测速：官方客户端同样跳过 dedicated 节点，
-// 只在用户手动点测速时单独请求。
+// 并发测所有节点（含专属节点），返回节点名到往返耗时的映射，失败为 -1。
+// 专属节点的测速结果仅用于界面展示，自动选路仍由 bestNode 排除。
 func (a *Agent) PingAll(ctx context.Context) map[string]int64 {
 	nodes := a.Nodes()
 	out := make(map[string]int64, len(nodes))
@@ -1018,9 +1017,6 @@ func (a *Agent) PingAll(ctx context.Context) map[string]int64 {
 	var wg sync.WaitGroup
 	for _, node := range nodes {
 		node := node
-		if node.Dedicated {
-			continue
-		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
