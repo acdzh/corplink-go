@@ -157,3 +157,25 @@ jobs:
         run: |
           zip="corplink-go-desktop_${{ needs.version.outputs.version }}_darwin_app.zip"
           gh release upload "v${{ needs.version.outputs.version }}" "$zip" --clobber
+
+  openwrt:
+    name: OpenWrt 包（.ipk + .apk）
+    needs: [version, binaries]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+      - name: 构建 OpenWrt .ipk 与 .apk
+        run: |
+          chmod +x apps/openwrt/pack.sh
+          apps/openwrt/pack.sh \
+            --version "${{ needs.version.outputs.version }}" \
+            --out dist/openwrt \
+            --format both
+      - name: 附加到 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "v${{ needs.version.outputs.version }}" dist/openwrt/*.ipk dist/openwrt/*.apk --clobber

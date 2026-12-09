@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Corplink Go · 控制面板</title>
-<link rel="icon" href="/icon.svg">
+<link rel="icon" href="./icon.svg">
 <style>
   :root {
     color-scheme: light dark;
@@ -42,6 +42,20 @@
     color: var(--ink);
     font: 14px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+
+  html.embed body {
+    padding: 12px 14px 28px;
+  }
+
+  html.embed main {
+    max-width: none;
+  }
+
+  input:disabled,
+  select:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
   }
 
   main {
@@ -685,7 +699,7 @@
 <main>
   <header>
     <div class="brand">
-      <img src="/icon.svg" alt="Corplink Go">
+      <img src="./icon.svg" alt="Corplink Go">
       <div>
         <h1 class="brand-title">Corplink Go</h1>
         <div class="brand-sub" id="companyLabel">开源飞连客户端控制台</div>
@@ -1003,8 +1017,13 @@ function fmtDuration(sec) {
   return (h ? h + 'h ' : '') + (m ? m + 'm ' : '') + s + 's';
 }
 
+if (new URLSearchParams(window.location.search).get('embed') === '1') {
+  document.documentElement.classList.add('embed');
+}
+
 async function api(path, opts) {
-  const res = await fetch(path, opts);
+  const target = path.startsWith('/') ? '.' + path : path;
+  const res = await fetch(target, opts);
   if (!res.ok) {
     const text = await res.text();
     throw new Error(text || ('HTTP ' + res.status));
@@ -1033,7 +1052,7 @@ function sortedNodes() {
 
 function nodeIcon(n) {
   if (n.icon) {
-    return '<img class="node-ico" src="/api/icon?u=' + encodeURIComponent(n.icon) + '" alt="" loading="lazy">';
+    return '<img class="node-ico" src="./api/icon?u=' + encodeURIComponent(n.icon) + '" alt="" loading="lazy">';
   }
   return '<span class="node-ico">🌐</span>';
 }
@@ -1655,14 +1674,25 @@ async function clearLogs() {
   }
 }
 
+let managedFields = new Set();
+
+function applyManagedState(el, field) {
+  const isManaged = managedFields.has(field);
+  el.disabled = isManaged;
+  el.title = isManaged ? '由启动参数/UCI 托管，请在外部配置修改' : '';
+}
+
 async function loadSettings() {
   try {
     const s = await api('/api/settings');
+    managedFields = new Set(Array.isArray(s.managed_fields) ? s.managed_fields : []);
     $('setCompany').value = s.company_name || '';
     $('setServer').value = s.server || '';
     $('setActivate').value = s.activate_code || '';
     $('setProxy').value = s.proxy_listen || '';
     $('setPanel').value = s.panel_listen || '';
+    applyManagedState($('setProxy'), 'proxy_listen');
+    applyManagedState($('setPanel'), 'panel_listen');
     $('setAutoInterval').value = s.auto_mode_interval_seconds !== undefined ? s.auto_mode_interval_seconds : 300;
     $('setKeepalive').value = s.keepalive_seconds !== undefined ? s.keepalive_seconds : 1800;
     $('setLog').value = s.log_level || 'info';
@@ -1670,6 +1700,9 @@ async function loadSettings() {
     $('setBrand').value = s.device_brand || '';
     $('setOsVer').value = s.os_version || '';
     $('setOsPatch').value = s.os_version_patch || '';
+    if (managedFields.size > 0) {
+      $('settingsTip').textContent = '灰显项由启动参数/UCI 托管，请在外部配置修改';
+    }
   } catch (e) {
     showToast('加载设置失败: ' + e.message, true);
   }
@@ -1678,23 +1711,28 @@ async function loadSettings() {
 async function saveSettings() {
   $('btnSaveSettings').disabled = true;
   try {
+    const payload = {
+      company_name: $('setCompany').value.trim(),
+      server: $('setServer').value.trim(),
+      activate_code: $('setActivate').value.trim(),
+      auto_mode_interval_seconds: parseInt($('setAutoInterval').value || '300', 10),
+      keepalive_seconds: parseInt($('setKeepalive').value || '1800', 10),
+      log_level: $('setLog').value,
+      device_model: $('setModel').value.trim(),
+      device_brand: $('setBrand').value.trim(),
+      os_version: $('setOsVer').value.trim(),
+      os_version_patch: $('setOsPatch').value.trim(),
+    };
+    if (!managedFields.has('proxy_listen')) {
+      payload.proxy_listen = $('setProxy').value.trim();
+    }
+    if (!managedFields.has('panel_listen')) {
+      payload.panel_listen = $('setPanel').value.trim();
+    }
     const r = await api('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        company_name: $('setCompany').value.trim(),
-        server: $('setServer').value.trim(),
-        activate_code: $('setActivate').value.trim(),
-        proxy_listen: $('setProxy').value.trim(),
-        panel_listen: $('setPanel').value.trim(),
-        auto_mode_interval_seconds: parseInt($('setAutoInterval').value || '300', 10),
-        keepalive_seconds: parseInt($('setKeepalive').value || '1800', 10),
-        log_level: $('setLog').value,
-        device_model: $('setModel').value.trim(),
-        device_brand: $('setBrand').value.trim(),
-        os_version: $('setOsVer').value.trim(),
-        os_version_patch: $('setOsPatch').value.trim(),
-      }),
+      body: JSON.stringify(payload),
     });
     if (r.server !== undefined) {
       $('setServer').value = r.server;

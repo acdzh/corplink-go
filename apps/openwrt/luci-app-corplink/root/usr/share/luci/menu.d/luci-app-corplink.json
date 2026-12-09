@@ -1,0 +1,29 @@
+{
+	"admin/services/corplink": {
+		"title": "CorpLink",
+		"order": 60,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-corplink" ],
+			"uci": { "corplink": true }
+		}
+	},
+	"admin/services/corplink/settings": {
+		"title": "基本设置",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "corplink/settings"
+		}
+	},
+	"admin/services/corplink/panel": {
+		"title": "控制面板",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "corplink/panel"
+		}
+	}
+}

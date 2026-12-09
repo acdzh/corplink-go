@@ -1,0 +1,14 @@
+{
+	"luci-app-corplink": {
+		"description": "Grant UCI and service status access for luci-app-corplink",
+		"read": {
+			"ubus": {
+				"service": [ "list" ]
+			},
+			"uci": [ "corplink" ]
+		},
+		"write": {
+			"uci": [ "corplink" ]
+		}
+	}
+}

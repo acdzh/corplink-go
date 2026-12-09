@@ -22,7 +22,7 @@ func runServe(args []string) error {
 	cfgPath := fs.String("config", "", "配置文件路径，默认用户配置目录")
 	proxyAddr := fs.String("proxy", "", "混合代理监听地址（SOCKS5 + HTTP），默认取配置")
 	panelAddr := fs.String("panel", "", "控制面板监听地址，默认取配置")
-	dnsAddr := fs.String("dns", "", "本地 DNS 监听地址（默认 127.0.0.1:10053，留空取配置）")
+	dnsAddr := fs.String("dns", "", "本地 DNS 监听地址（默认 127.0.0.1:10053，传 off 关闭，留空取配置）")
 	nodeName := fs.String("name", "", "启动时自动连接的节点名，默认取配置")
 	mtu := fs.Int("mtu", 0, "覆盖隧道 MTU（默认用服务端下发值，例如 1420）")
 	keepalive := fs.Duration("keepalive", 0, "会话保活间隔，默认取配置（缺省 30m）")
@@ -72,7 +72,17 @@ func runServe(args []string) error {
 	if listen == "" {
 		listen = cfg.PanelListen
 	}
-	panel := &httpapi.Server{PanelAddr: listen}
+	managed := make([]string, 0, 2)
+	if *proxyAddr != "" {
+		managed = append(managed, "proxy_listen")
+	}
+	if *panelAddr != "" {
+		managed = append(managed, "panel_listen")
+	}
+	panel := &httpapi.Server{
+		PanelAddr:     listen,
+		ManagedFields: managed,
+	}
 	go func() {
 		if err := panel.Serve(ctx, listen, client); err != nil {
 			fmt.Fprintf(os.Stderr, "控制面板退出: %v\n", err)

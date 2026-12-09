@@ -92,7 +92,7 @@ type Options struct {
 	TUNFD int
 	// ProxyListen 是混合代理监听地址；与配置都为空时不启动代理。
 	ProxyListen string
-	// DNSListen 是本地 DNS 监听地址；为空时用配置值（默认 127.0.0.1:10053）。
+	// DNSListen 是本地 DNS 监听地址；为空时用配置值（默认 127.0.0.1:10053），为 "off" 时强制关闭。
 	DNSListen string
 	// AutoNode 是启动后自动连接的节点名，留空则不自动连接。
 	AutoNode string
@@ -773,8 +773,11 @@ func reportDevice(ctx context.Context, client *api.Client, cfg *config.Config) e
 
 // startDNS 启动本地 DNS 服务。
 func (c *Client) startDNS() error {
+	if strings.EqualFold(strings.TrimSpace(c.opts.DNSListen), "off") {
+		return nil
+	}
 	listen := firstNonEmpty(c.opts.DNSListen, c.cfg.DNSListen)
-	if listen == "" {
+	if listen == "" || strings.EqualFold(strings.TrimSpace(listen), "off") {
 		return nil
 	}
 	server := dnsserver.New(dnsserver.Options{

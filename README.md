@@ -6,7 +6,7 @@
 仓库分成三层，依赖单向：
 
 ```
-apps/*     端侧（CLI / 桌面 / Android）—— 只调库，不复制业务逻辑
+apps/*     端侧（CLI / 桌面 / Android / OpenWrt）—— 只调库，不复制业务逻辑
 httpapi    HTTP 契约（JSON API + 控制面板页面）—— 只依赖库
 corplink/  库：登录、签名、隧道、代理、订阅、TOTP —— 只依赖标准库与 wireguard-go
 ```
@@ -123,7 +123,7 @@ corplink serve
 
 # 改地址 / 关掉
 corplink serve -dns 127.0.0.1:10053
-corplink serve -dns ""
+corplink serve -dns off
 ```
 
 分流规则：
@@ -283,6 +283,7 @@ checksums.txt
 | 桌面 `apps/desktop` | macOS / Windows / Linux | 纯 Go（mygo 用 purego 调系统 API）；Linux 需 GTK3 系统库 |
 | Docker | linux/amd64 + linux/arm64 | buildx 多架构，镜像内跑 CLI + 面板 |
 | Android `apps/android` | 可用 | Compose 界面 + VpnService；支持全局/分流切换与本地代理；发版流水线出四 ABI 的 APK |
+| OpenWrt `apps/openwrt` | 可用 | 双包结构（`corplink` + `luci-app-corplink`），纯 JS LuCI 启停与内嵌面板；发版流水线同时出多架构 `.ipk` 与 v3 `.apk` |
 | iOS | 未做 | 库已与平台解耦，后续接 c-archive 即可 |
 
 ## 开发
@@ -317,6 +318,7 @@ httpapi                  JSON API + 控制面板页面
 apps/cli                 CLI 与服务入口
 apps/desktop             MyGo 原生桌面端
 apps/android             Android 端（gomobile 门面 + VpnService + Compose，含全局/分流与本地代理）
+apps/openwrt             OpenWrt / LuCI 端（procd 服务、UCI 配置、纯 JS LuCI 页面与 .ipk/.apk 打包脚本）
 ```
 
 库不含任何监听与序列化：`httpapi` 才提供 HTTP 契约，端侧按需启动。

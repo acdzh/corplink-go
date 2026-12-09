@@ -27,6 +27,9 @@ type Server struct {
 	PanelAddr string
 	// Static 覆盖内置静态资源；为空时用包内嵌的控制面板页面。
 	Static fs.FS
+	// ManagedFields 声明由外部启动参数（如 CLI flags / Docker / OpenWrt UCI）托管的配置字段名，
+	// 控制面板据此将对应项展示为只读，避免与外部配置源冲突。
+	ManagedFields []string
 }
 
 // Handler 返回面板的 HTTP 处理器。
