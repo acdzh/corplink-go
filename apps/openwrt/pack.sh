@@ -147,6 +147,7 @@ build_apk() {
 
 	if [ -f "$scripts_dir/postinst" ]; then
 		args+=(--script "post-install:$scripts_dir/postinst")
+		args+=(--script "post-upgrade:$scripts_dir/postinst")
 	fi
 	if [ -f "$scripts_dir/prerm" ]; then
 		args+=(--script "pre-deinstall:$scripts_dir/prerm")
@@ -175,6 +176,7 @@ build_apk() {
 		fi
 		if [ -f "$scripts_dir/postinst" ]; then
 			docker_args+=(--script "post-install:$scripts_dir/postinst")
+			docker_args+=(--script "post-upgrade:$scripts_dir/postinst")
 		fi
 		if [ -f "$scripts_dir/prerm" ]; then
 			docker_args+=(--script "pre-deinstall:$scripts_dir/prerm")
