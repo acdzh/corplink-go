@@ -98,6 +98,7 @@ WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/corplink-openwrt.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
 # Build an opkg .ipk archive from a control directory and a data root directory.
 build_ipk() {
@@ -124,6 +125,9 @@ build_apk() {
 	local scripts_dir="$6"
 	local out_file="$7"
 
+	local tmp_apk="$WORK_DIR/${pkg_name}-${pkg_arch}.apk"
+	rm -f "$tmp_apk"
+
 	local -a args=(
 		mkpkg
 		--info "name:$pkg_name"
@@ -134,7 +138,7 @@ build_apk() {
 		--info "license:$LICENSE"
 		--info "maintainer:$MAINTAINER"
 		--files "$data_dir"
-		--output "$out_file"
+		--output "$tmp_apk"
 	)
 
 	if [ -n "$pkg_depends" ]; then
@@ -156,10 +160,12 @@ build_apk() {
 	else
 		docker run --rm \
 			-v "$WORK_DIR:$WORK_DIR" \
-			-v "$OUT_DIR:$OUT_DIR" \
 			"$APK_DOCKER_IMAGE" \
 			apk "${args[@]}"
 	fi
+
+	cp "$tmp_apk" "$out_file"
+	rm -f "$tmp_apk"
 }
 
 # Target mapping: "<goarch>|<goarm>|<gomips>|<openwrt_arches_space_separated>"
