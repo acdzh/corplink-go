@@ -158,10 +158,34 @@ build_apk() {
 	if [ "$APK_MODE" = "host" ]; then
 		"$APK_BIN" "${args[@]}"
 	else
+		local -a docker_args=(
+			mkpkg
+			--info "name:$pkg_name"
+			--info "version:$PKG_VERSION"
+			--info "arch:$pkg_arch"
+			--info "description:$pkg_desc"
+			--info "url:$URL"
+			--info "license:$LICENSE"
+			--info "maintainer:$MAINTAINER"
+			--files /tmp/apk-stage
+			--output "$tmp_apk"
+		)
+		if [ -n "$pkg_depends" ]; then
+			docker_args+=(--info "depends:$pkg_depends")
+		fi
+		if [ -f "$scripts_dir/postinst" ]; then
+			docker_args+=(--script "post-install:$scripts_dir/postinst")
+		fi
+		if [ -f "$scripts_dir/prerm" ]; then
+			docker_args+=(--script "pre-deinstall:$scripts_dir/prerm")
+		fi
+		if [ -f "$scripts_dir/postrm" ]; then
+			docker_args+=(--script "post-deinstall:$scripts_dir/postrm")
+		fi
 		docker run --rm \
 			-v "$WORK_DIR:$WORK_DIR" \
 			"$APK_DOCKER_IMAGE" \
-			apk "${args[@]}"
+			sh -c 'cp -a "$1" /tmp/apk-stage && chown -R 0:0 /tmp/apk-stage && shift && exec apk "$@"' _ "$data_dir" "${docker_args[@]}"
 	fi
 
 	cp "$tmp_apk" "$out_file"
@@ -198,7 +222,7 @@ for entry in "${TARGETS[@]}"; do
 	mkdir -p "$data_dir/usr/bin" "$data_dir/etc/init.d" "$data_dir/etc/config"
 	install -m 0755 "$bin_path" "$data_dir/usr/bin/corplink"
 	install -m 0755 "$OPENWRT_DIR/corplink/files/corplink.init" "$data_dir/etc/init.d/corplink"
-	install -m 0600 "$OPENWRT_DIR/corplink/files/corplink.config" "$data_dir/etc/config/corplink"
+	install -m 0644 "$OPENWRT_DIR/corplink/files/corplink.config" "$data_dir/etc/config/corplink"
 
 	installed_size="$(du -sk "$data_dir" | awk '{print $1}')"
 

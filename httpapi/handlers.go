@@ -245,11 +245,19 @@ func registerAPI(mux *http.ServeMux, s *Server, c *corplink.Client) {
 	})
 	mux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
+			settings := c.Settings()
+			if proxyAddr := c.ProxyAddr(); proxyAddr != "" {
+				settings.ProxyListen = &proxyAddr
+			}
+			if s.PanelAddr != "" {
+				panelAddr := s.PanelAddr
+				settings.PanelListen = &panelAddr
+			}
 			resp := struct {
 				corplink.Settings
 				ManagedFields []string `json:"managed_fields,omitempty"`
 			}{
-				Settings:      c.Settings(),
+				Settings:      settings,
 				ManagedFields: s.ManagedFields,
 			}
 			writeJSON(w, resp)
