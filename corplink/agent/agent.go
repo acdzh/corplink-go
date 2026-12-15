@@ -1109,7 +1109,11 @@ func (a *Agent) addEvent(level, format string, args ...any) {
 		Message: fmt.Sprintf(format, args...),
 	})
 	if len(a.events) > 100 {
-		a.events = a.events[len(a.events)-100:]
+		copy(a.events, a.events[len(a.events)-100:])
+		for i := 100; i < len(a.events); i++ {
+			a.events[i] = Event{}
+		}
+		a.events = a.events[:100]
 	}
 }
 

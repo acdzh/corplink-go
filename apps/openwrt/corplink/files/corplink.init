@@ -7,7 +7,7 @@ STOP=10
 PROG=/usr/bin/corplink
 
 start_service() {
-	local enabled proxy_listen panel_listen dns_listen data_dir mtu
+	local enabled proxy_listen panel_listen dns_listen data_dir mtu auto_node gomemlimit
 
 	config_load corplink
 	config_get_bool enabled main enabled 0
@@ -18,6 +18,8 @@ start_service() {
 	config_get dns_listen main dns_listen 'off'
 	config_get data_dir main data_dir '/etc/corplink'
 	config_get mtu main mtu '0'
+	config_get auto_node main auto_node ''
+	config_get gomemlimit main gomemlimit '48MiB'
 
 	[ -n "$data_dir" ] || data_dir='/etc/corplink'
 	[ -n "$dns_listen" ] || dns_listen='off'
@@ -34,6 +36,14 @@ start_service() {
 
 	if [ -n "$mtu" ] && [ "$mtu" -gt 0 ] 2>/dev/null; then
 		procd_append_param command -mtu "$mtu"
+	fi
+
+	if [ -n "$auto_node" ]; then
+		procd_append_param command -name "$auto_node"
+	fi
+
+	if [ -n "$gomemlimit" ] && [ "$gomemlimit" != "off" ]; then
+		procd_set_param env "GOMEMLIMIT=$gomemlimit" "GOGC=50"
 	fi
 
 	procd_set_param respawn 3600 5 5

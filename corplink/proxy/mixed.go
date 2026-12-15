@@ -402,6 +402,11 @@ func (s *Server) storeCached(host string, addrs []string) {
 
 // lookupWithTimeout 给隧道内的 DNS 解析加超时，避免握手被上游抖动拖死。
 func (s *Server) lookupWithTimeout(tun tunLike, host string) ([]string, error) {
+	if ctxTun, ok := tun.(ctxTunLike); ok {
+		ctx, cancel := context.WithTimeout(context.Background(), resolveTimeout)
+		defer cancel()
+		return ctxTun.LookupContextHost(ctx, host)
+	}
 	type result struct {
 		addrs []string
 		err   error
@@ -422,6 +427,11 @@ func (s *Server) lookupWithTimeout(tun tunLike, host string) ([]string, error) {
 // tunLike 抽象出代理需要的隧道能力，便于测试。
 type tunLike interface {
 	LookupHost(host string) ([]string, error)
+}
+
+// ctxTunLike 表示支持按 ctx 取消的隧道解析器（真实 netstack 隧道实现此接口）。
+type ctxTunLike interface {
+	LookupContextHost(ctx context.Context, host string) ([]string, error)
 }
 
 // targetOf 从请求里取出目标主机与端口。
@@ -449,16 +459,33 @@ func socksReply(conn net.Conn, code byte) {
 	_, _ = conn.Write([]byte{0x05, code, 0x00, 0x01, 0, 0, 0, 0, 0, 0})
 }
 
+// copyBufPool 复用双向转发用的 32KB 缓冲区，避免每条连接都在堆上分配 64KB。
+var copyBufPool = sync.Pool{
+	New: func() any {
+		buf := make([]byte, 32*1024)
+		return &buf
+	},
+}
+
 // bridge 双向转发。
 func bridge(client net.Conn, clientReader io.Reader, upstream net.Conn) {
 	done := make(chan struct{}, 2)
 	go func() {
-		_, _ = io.Copy(upstream, clientReader)
+		bp := copyBufPool.Get().(*[]byte)
+		_, _ = io.CopyBuffer(upstream, clientReader, *bp)
+		copyBufPool.Put(bp)
 		done <- struct{}{}
 	}()
 	go func() {
-		_, _ = io.Copy(client, upstream)
+		bp := copyBufPool.Get().(*[]byte)
+		_, _ = io.CopyBuffer(client, upstream, *bp)
+		copyBufPool.Put(bp)
 		done <- struct{}{}
 	}()
+	<-done
+	// 一端结束后立即唤醒另一端退出，避免半关连接滞留 goroutine 与缓冲区。
+	now := time.Now()
+	_ = client.SetDeadline(now)
+	_ = upstream.SetDeadline(now)
 	<-done
 }

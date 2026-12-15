@@ -169,6 +169,14 @@ func (t *Tunnel) LookupHost(host string) ([]string, error) {
 	return t.net.LookupHost(host)
 }
 
+// LookupContextHost 用带超时的上下文在隧道内解析域名，超时后可立即取消底层查询。
+func (t *Tunnel) LookupContextHost(ctx context.Context, host string) ([]string, error) {
+	if t == nil || t.net == nil {
+		return nil, ErrNoDialer
+	}
+	return t.net.LookupContextHost(ctx, host)
+}
+
 // Stats 返回 WireGuard UAPI 设备状态，用于排查握手与流量。
 func (t *Tunnel) Stats() (string, error) {
 	var buf strings.Builder
